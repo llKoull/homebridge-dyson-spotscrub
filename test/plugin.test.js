@@ -68,17 +68,17 @@ test('rejects a broker outside AWS IoT', async () => {
 test('decodes RB05 snapshots, CBOR, JDM and fault transitions', () => {
     const cleaning = { msg: 'CURRENT-STATE', state: 'FULL_CLEAN_RUNNING', batteryChargeLevel: 63,
         activeFaults: [{ nextActionRequired: 'LOG_ONLY' }] };
-    const expected = { cleaning: true, docked: false, charging: false, battery: 63, stateFault: false };
+    const expected = { state: 'FULL_CLEAN_RUNNING', cleaning: true, docked: false, charging: false, battery: 63, stateFault: false };
     assert.deepEqual(parseStatus(pack(cleaning)), expected);
     assert.deepEqual(parseStatus(pack({ bin: Buffer.from(encode(cleaning)).toString('base64') })), expected);
     assert.deepEqual(parseStatus(pack({ msg: 'CURRENT-STATE', state: 'INACTIVE_CHARGED' })),
-        { cleaning: false, docked: true, charging: false, stateFault: false });
+        { state: 'INACTIVE_CHARGED', cleaning: false, docked: true, charging: false, stateFault: false });
     assert.deepEqual(parseStatus(pack({ msg: 'STATE-CHANGE', newstate: 'FULL_CLEAN_CHARGING',
         newActiveFaults: [{ nextActionRequired: 'USER_CONTINUE' }] })),
-        { cleaning: false, docked: true, charging: true, stateFault: true });
+        { state: 'FULL_CLEAN_CHARGING', cleaning: false, docked: true, charging: true, stateFault: true });
     assert.deepEqual(parseStatus(pack({ msg: 'CURRENT-STATE', state: 'FAULT_ON_DOCK', activeFaults: [] })).stateFault, true);
     assert.deepEqual(parseStatus(pack({ msg: 'CURRENT-STATE', state: 'NEW_STATE' })),
-        { cleaning: undefined, docked: undefined, charging: undefined });
+        { state: undefined, cleaning: undefined, docked: undefined, charging: undefined });
     assert.deepEqual(parseStatus(pack({ msgId: '17', data: { quantity: 42 } }), true, '17'), { battery: 42 });
     assert.equal(parseStatus(pack({ msgId: '17', data: { quantity: 42 } }), true, '18'), undefined);
     assert.deepEqual(parseStatus(pack({ msg: 'GONE-AWAY' })), { offline: true });
@@ -200,4 +200,77 @@ test('the Homebridge settings subprocess pairs the account without returning its
     assert.equal(await loadToken(folder), 'session-fixture');
     assert.deepEqual((await readdir(folder)).sort(), ['.dyson-spotscrub-session.json', 'fixture.cjs']);
     assert.deepEqual((await request('/session')).data, { connected: true });
+});
+
+test('Matter-only mode publishes one vacuum and reports Dyson state without controlling it', async t => {
+    const folder = await storage(t);
+    await saveToken(folder, 'fixture-token');
+    const { HomebridgeAPI } = await import(pathToFileURL(join(dirname(require.resolve('homebridge')), 'api.js')));
+    const api = new HomebridgeAPI();
+    api._setHapEnabled(false);
+    api._setMatterEnabled(true);
+    const deviceType = { deviceType: 0x74 };
+    const states = { Stopped: 0, Running: 1, Paused: 2, Error: 3, Charging: 65, Docked: 66 };
+    const readOnlyError = class extends Error {};
+    const clusters = {};
+    let accessory;
+    let matterRegistrations = 0;
+    let hapRegistrations = 0;
+    api._matterAPI = {
+        deviceTypes: { RoboticVacuumCleaner: deviceType },
+        types: { RvcOperationalState: { OperationalState: states, ErrorState: { NoError: 0, UnableToCompleteOperation: 2 } } },
+        status: { InvalidAction: readOnlyError },
+        async registerPlatformAccessories(plugin, platform, accessories) {
+            assert.equal(plugin, packageName);
+            assert.equal(platform, 'DysonSpotScrub');
+            assert.equal(accessories.length, 1);
+            [accessory] = accessories;
+            matterRegistrations++;
+        },
+        async updateAccessoryState(uuid, cluster, values) {
+            assert.equal(uuid, accessory.UUID);
+            clusters[cluster] = values;
+        },
+    };
+    t.mock.method(api.user, 'storagePath', () => folder);
+    t.mock.method(global, 'fetch', async () => Response.json([device]));
+    t.mock.method(RobotMonitor.prototype, 'start', async () => {});
+    api.on('registerPlatformAccessories', () => hapRegistrations++);
+    let platform;
+    let ready;
+    const discovered = new Promise(resolve => { ready = resolve; });
+    api.on('registerPlatform', (_name, Platform) => {
+        platform = new Platform({ info: ready, warn: assert.fail }, {}, api);
+    });
+    t.after(() => api.signalShutdown());
+    require('..')(api);
+    api.signalFinished();
+    await discovered;
+    const [{ monitor, matter }] = platform.robots.values();
+    await matter.sync(monitor);
+    assert.equal(matterRegistrations, 1);
+    assert.equal(hapRegistrations, 0);
+    assert.equal(accessory.deviceType, deviceType);
+    assert.equal(accessory.displayName, robot.name);
+    assert.equal(clusters.rvcOperationalState.operationalState, states.Error);
+    assert.equal(clusters.powerSource.batPercentRemaining, null);
+    const receive = async data => {
+        monitor.receive('RB05/RB05-TEST/status', pack(data));
+        await matter.sync(monitor);
+    };
+    await receive({ msg: 'CURRENT-STATE', state: 'FULL_CLEAN_RUNNING', batteryChargeLevel: 82 });
+    assert.equal(clusters.rvcRunMode.currentMode, 1);
+    assert.equal(clusters.rvcOperationalState.operationalState, states.Running);
+    assert.equal(clusters.powerSource.batPercentRemaining, 164);
+    await receive({ msg: 'STATE-CHANGE', newstate: 'FULL_CLEAN_PAUSED' });
+    assert.equal(clusters.rvcOperationalState.operationalState, states.Paused);
+    await receive({ msg: 'CURRENT-STATE', state: 'INACTIVE_CHARGING' });
+    assert.equal(clusters.rvcRunMode.currentMode, 0);
+    assert.equal(clusters.rvcOperationalState.operationalState, states.Charging);
+    assert.equal(clusters.powerSource.batChargeState, 1);
+    await receive({ msg: 'GOODBYE' });
+    assert.equal(clusters.rvcOperationalState.operationalState, states.Error);
+    assert.equal(clusters.powerSource.batPercentRemaining, null);
+    assert.throws(() => accessory.handlers.rvcRunMode.changeToMode({ newMode: 1 }), readOnlyError);
+    assert.equal(matterRegistrations, 1);
 });

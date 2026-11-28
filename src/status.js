@@ -62,6 +62,7 @@ function parseStatus(payload, jdm, pendingId) {
     const patch = {};
     const known = cleaningStates.has(state) || dockedStates.has(state) || otherStates.has(state);
     if (typeof state === 'string') {
+        patch.state = known ? state : undefined;
         patch.cleaning = known ? cleaningStates.has(state) : undefined;
         patch.docked = known ? dockedStates.has(state) : undefined;
         patch.charging = known ? chargingStates.has(state) : undefined;

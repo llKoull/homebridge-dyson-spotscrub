@@ -2,6 +2,7 @@
 
 const { name: plugin } = require('../package.json');
 const { DysonCloud, loadToken } = require('./cloud');
+const { MatterVacuum } = require('./matter');
 const { RobotMonitor } = require('./monitor');
 const platform = 'DysonSpotScrub';
 
@@ -10,12 +11,14 @@ class DysonPlatform {
         this.log = log;
         this.api = api;
         this.accessories = new Map();
+        this.robots = new Map();
         api.on('didFinishLaunching', () => void this.discover());
         api.on('shutdown', () => {
             this.stopped = true;
             clearTimeout(this.discoveryTimer);
-            for (const view of this.accessories.values()) {
-                view.monitor?.stop();
+            for (const { monitor, matter } of this.robots.values()) {
+                matter?.stop();
+                monitor.stop();
             }
         });
     }
@@ -56,6 +59,25 @@ class DysonPlatform {
 
     registerRobot(cloud, robot) {
         const uuid = this.api.hap.uuid.generate(`${platform}:${robot.serial}`);
+        if (this.robots.has(uuid)) {
+            return;
+        }
+        const warn = message => this.log.warn(message);
+        const matter = this.api.isMatterEnabled() && this.api.matter
+            ? new MatterVacuum(this.api.matter, plugin, platform, uuid, robot, warn)
+            : undefined;
+        const view = this.api.isHapEnabled() ? this.getHapView(uuid, robot) : undefined;
+        const monitor = new RobotMonitor(cloud, robot, () => {
+            view?.update();
+            void matter?.sync(monitor);
+        }, warn);
+        this.robots.set(uuid, { monitor, matter });
+        view?.attach(robot, monitor);
+        void matter?.sync(monitor);
+        void monitor.start();
+    }
+
+    getHapView(uuid, robot) {
         let view = this.accessories.get(uuid);
         if (!view) {
             const accessory = new this.api.platformAccessory(robot.name, uuid);
@@ -63,7 +85,7 @@ class DysonPlatform {
             view = this.accessories.get(uuid);
             this.api.registerPlatformAccessories(plugin, platform, [accessory]);
         }
-        view.attach(cloud, robot, message => this.log.warn(message));
+        return view;
     }
 }
 
@@ -121,7 +143,7 @@ class RobotView {
         }
     }
 
-    attach(cloud, robot, warn) {
+    attach(robot, monitor) {
         const { Service, Characteristic: C } = this.hap;
         const info = this.accessory.getService(Service.AccessoryInformation);
         info.updateCharacteristic(C.Manufacturer, 'Dyson');
@@ -130,10 +152,8 @@ class RobotView {
         if (typeof robot.firmware === 'string' && robot.firmware) {
             info.updateCharacteristic(C.FirmwareRevision, robot.firmware);
         }
-        this.monitor?.stop();
-        this.monitor = new RobotMonitor(cloud, robot, () => this.update(), warn);
+        this.monitor = monitor;
         this.update();
-        void this.monitor.start();
     }
 }
 

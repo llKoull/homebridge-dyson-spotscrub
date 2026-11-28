@@ -1,6 +1,8 @@
 # Dyson Spot+Scrub Ai para Homebridge
 
-Plugin de solo lectura para el Dyson Spot+Scrub Ai (RB05). Obtiene el estado a través de MyDyson y consulta el robot cada 30 segundos cuando está conectado.
+Plugin de solo lectura para el Dyson Spot+Scrub Ai (RB05). Obtiene el estado a través de MyDyson y consulta el robot cada 30 segundos cuando está conectado. Puede mostrar los sensores de HomeKit y un robot aspirador independiente mediante Matter.
+
+## Sensores de HomeKit
 
 | En Casa | Indicador |
 | --- | --- |
@@ -9,7 +11,7 @@ Plugin de solo lectura para el Dyson Spot+Scrub Ai (RB05). Obtiene el estado a t
 | Aviso | Sensor de contacto abierto cuando Dyson informa de un fallo que requiere atención. |
 | Batería | Porcentaje y estado de carga en los detalles del accesorio. |
 
-Una lectura caducada se muestra como sin respuesta. Los sensores admiten automatizaciones en Casa. Homebridge publica el Dyson como sensores HomeKit de solo lectura.
+Una lectura caducada se muestra como sin respuesta. Los sensores admiten automatizaciones en Casa.
 
 ## Instalación y conexión
 
@@ -21,6 +23,13 @@ Una lectura caducada se muestra como sin respuesta. Los sensores admiten automat
 El inicio de sesión usa el correo, la contraseña y un código de MyDyson. El panel no incorpora inicio de sesión directo con Apple, Google ni Facebook. El plugin guarda la sesión de MyDyson en un archivo privado en el servidor. Si caduca, vuelve a conectar la cuenta desde el mismo panel. Las copias de seguridad de Homebridge pueden contener esa sesión.
 
 Si Casa se queda en «Conectando…» al añadir un puente hijo nuevo, espera a que Homebridge y el puente hayan terminado de arrancar antes de volver a usar el QR.
+
+## Robot aspirador en Casa mediante Matter
+
+1. Activa Matter en los ajustes del puente hijo de Dyson y reinícialo.
+2. Cuando Homebridge detecte el robot, usa el código Matter del **robot Dyson** para añadirlo como accesorio nuevo en Casa.
+
+El dispositivo Matter publica el estado del robot y la batería. Las órdenes de limpieza se gestionan desde MyDyson. La publicación HomeKit/HAP del puente hijo controla la visibilidad de los sensores. Las automatizaciones que usan esos sensores requieren que siga activa. [Guía de Matter de Homebridge](https://github.com/homebridge-plugins/homebridge-matter/wiki/Section-12-Robotic) · [Enlazar accesorios Matter en Casa](https://support.apple.com/es-es/102135)
 
 ## Requisitos y verificación
 
