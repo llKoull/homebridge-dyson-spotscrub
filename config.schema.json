@@ -1,0 +1,10 @@
+{
+  "pluginAlias": "DysonSpotScrub",
+  "pluginType": "platform",
+  "singular": true,
+  "customUi": true,
+  "schema": {
+    "type": "object",
+    "properties": { "name": { "type": "string", "default": "Dyson Spot+Scrub Ai" } }
+  }
+}

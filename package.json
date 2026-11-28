@@ -1,0 +1,48 @@
+{
+  "name": "homebridge-dyson-spotscrub",
+  "version": "0.1.0",
+  "displayName": "Dyson Spot+Scrub Ai",
+  "description": "Read Dyson Spot+Scrub Ai status in Apple Home through Homebridge.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/llKoull/homebridge-dyson-spotscrub.git"
+  },
+  "bugs": {
+    "url": "https://github.com/llKoull/homebridge-dyson-spotscrub/issues"
+  },
+  "homepage": "https://github.com/llKoull/homebridge-dyson-spotscrub#readme",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.12.0",
+    "homebridge": "^2.5.0"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "supports-hap",
+    "dyson",
+    "spot-scrub",
+    "spotscrub",
+    "robot-vacuum"
+  ],
+  "files": [
+    "src",
+    "homebridge-ui",
+    "config.schema.json"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "@homebridge/plugin-ui-utils": "^2.0.0",
+    "cbor2": "^2.4.2",
+    "mqtt": "^5.15.0"
+  },
+  "devDependencies": {
+    "homebridge": "^2.5.0"
+  }
+}

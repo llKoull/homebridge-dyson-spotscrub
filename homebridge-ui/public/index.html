@@ -1,0 +1,103 @@
+<div class="py-2">
+  <p id="connection" role="status" aria-live="polite"></p>
+  <form id="email-form">
+    <div class="mb-3">
+      <label for="dyson-email" class="form-label">Correo de MyDyson</label>
+      <input id="dyson-email" class="form-control" type="email" autocomplete="username" maxlength="254" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Enviar código</button>
+  </form>
+  <form id="verify-form" hidden>
+    <div class="mb-3">
+      <label for="dyson-password" class="form-label">Contraseña de MyDyson</label>
+      <input id="dyson-password" type="password" class="form-control" autocomplete="current-password" required>
+    </div>
+    <div class="mb-3">
+      <label for="dyson-code" class="form-label">Código del correo</label>
+      <input id="dyson-code" class="form-control" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,12}" maxlength="12" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Conectar MyDyson</button>
+    <button type="button" id="back" class="btn btn-link">Cambiar correo</button>
+  </form>
+  <button type="button" id="activate" class="btn btn-primary" hidden>Activar en Homebridge</button>
+</div>
+<script>
+  (() => {
+    const get = id => document.getElementById(id);
+    const emailForm = get('email-form');
+    const verification = get('verify-form');
+    const activate = get('activate');
+    const connection = get('connection');
+    const password = get('dyson-password');
+    const code = get('dyson-code');
+
+    function message(text, error = false) {
+      connection.textContent = text;
+      connection.classList.toggle('text-danger', error);
+    }
+
+    async function enable() {
+      const current = await homebridge.getPluginConfig();
+      if (!current.some(block => block.platform === 'DysonSpotScrub')) {
+        await homebridge.updatePluginConfig([...current, { name: 'Dyson Spot+Scrub Ai', platform: 'DysonSpotScrub' }]);
+        await homebridge.savePluginConfig();
+      }
+      activate.hidden = true;
+      message('Cuenta conectada. Reinicia el puente de Dyson o Homebridge para empezar a recibir el estado.');
+    }
+
+    async function run(button, action) {
+      button.disabled = true;
+      try {
+        await action();
+      } catch (error) {
+        message(typeof error?.message === 'string' ? error.message : 'La solicitud no se pudo completar.', true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    emailForm.addEventListener('submit', event => {
+      event.preventDefault();
+      void run(event.submitter, async () => {
+        await homebridge.request('/start', { email: get('dyson-email').value });
+        emailForm.hidden = true;
+        verification.hidden = false;
+        message('Introduce el código que te ha enviado MyDyson.');
+        password.focus();
+      });
+    });
+
+    verification.addEventListener('submit', event => {
+      event.preventDefault();
+      void run(event.submitter, async () => {
+        try {
+          await homebridge.request('/finish', { password: password.value, code: code.value });
+        } finally {
+          password.value = '';
+        }
+        code.value = '';
+        verification.hidden = true;
+        activate.hidden = false;
+        await enable();
+      });
+    });
+
+    get('back').addEventListener('click', () => {
+      password.value = '';
+      code.value = '';
+      verification.hidden = true;
+      emailForm.hidden = false;
+      get('dyson-email').focus();
+    });
+    activate.addEventListener('click', () => void run(activate, enable));
+
+    void homebridge.request('/session').then(async ({ connected }) => {
+      if (connected) {
+        const current = await homebridge.getPluginConfig();
+        activate.hidden = current.some(block => block.platform === 'DysonSpotScrub');
+        message('Hay una sesión de MyDyson guardada. Puedes volver a conectar la cuenta si ha caducado.');
+      }
+    }).catch(() => message('No se pudo consultar la sesión guardada.', true));
+  })();
+</script>
