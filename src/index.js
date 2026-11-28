@@ -1,8 +1,8 @@
 'use strict';
 
+const { name: plugin } = require('../package.json');
 const { DysonCloud, loadToken } = require('./cloud');
 const { RobotMonitor } = require('./monitor');
-const plugin = 'homebridge-dyson-spotscrub';
 const platform = 'DysonSpotScrub';
 
 class DysonPlatform {

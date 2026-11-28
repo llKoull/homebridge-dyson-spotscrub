@@ -13,7 +13,7 @@ Una lectura caducada se muestra como sin respuesta. Los sensores admiten automat
 
 ## Instalación y conexión
 
-1. En **Plugins** de Homebridge, busca `homebridge-dyson-spotscrub` e instálalo. En una instalación global estándar también puedes usar `npm install -g homebridge-dyson-spotscrub` con la cuenta que administra Homebridge.
+1. En **Plugins** de Homebridge, busca `@llkoull/homebridge-dyson-spotscrub` e instálalo. En una instalación global estándar también puedes usar `npm install -g @llkoull/homebridge-dyson-spotscrub` con la cuenta que administra Homebridge.
 2. En **Plugins → Dyson Spot+Scrub Ai → Ajustes**, introduce el correo de MyDyson y pulsa **Enviar código**. El robot debe estar vinculado a esa cuenta en la aplicación MyDyson.
 3. Introduce tu contraseña de MyDyson y el código que recibas por correo. Pulsa **Conectar MyDyson**.
 4. Reinicia el puente de Dyson o Homebridge. El Dyson aparecerá en **Accesorios** y en Casa bajo tu puente emparejado. Si lo ejecutas en un puente hijo nuevo, espera a que arranque y añade a Casa el puente con su propio código QR.

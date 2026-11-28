@@ -1,6 +1,6 @@
 {
-  "name": "homebridge-dyson-spotscrub",
-  "version": "0.1.0",
+  "name": "@llkoull/homebridge-dyson-spotscrub",
+  "version": "0.1.1",
   "displayName": "Dyson Spot+Scrub Ai",
   "description": "Read Dyson Spot+Scrub Ai status in Apple Home through Homebridge.",
   "license": "MIT",

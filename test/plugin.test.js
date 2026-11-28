@@ -8,6 +8,7 @@ const { tmpdir } = require('node:os');
 const { dirname, join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { encode } = require('cbor2');
+const { name: packageName } = require('../package.json');
 const { DysonCloud, loadToken, saveToken } = require('../src/cloud');
 const { RobotMonitor } = require('../src/monitor');
 const { parseStatus } = require('../src/status');
@@ -135,12 +136,17 @@ test('Homebridge 2.5 registers the accessory and serves read-only HAP characteri
     t.mock.method(RobotMonitor.prototype, 'start', async () => {});
     const quiet = { info() {}, warn() {} };
     let platform;
-    api.on('registerPlatform', (_name, Platform) => { platform = new Platform(quiet, {}, api); });
+    api.on('registerPlatform', (name, Platform, pluginIdentifier) => {
+        assert.equal(name, 'DysonSpotScrub');
+        assert.equal(pluginIdentifier, packageName);
+        platform = new Platform(quiet, {}, api);
+    });
     t.after(() => api.signalShutdown());
     require('..')(api);
     const registered = once(api, 'registerPlatformAccessories');
     api.signalFinished();
     const [[accessory]] = await registered;
+    assert.equal(accessory._associatedPlugin, packageName);
     const { Characteristic: C, Service, HAPStatus } = api.hap;
     const get = (type, subtype, characteristic) => accessory.getServiceById(type, subtype).getCharacteristic(characteristic);
     const cleaning = get(Service.MotionSensor, 'cleaning', C.MotionDetected);
